@@ -267,6 +267,13 @@ try {
             projection.set(w,0,0,w, 0,-h,0,h, 0,0,0,0, 0,0,0,1)
                 .multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse)
                 .multiply(screen.matrixWorld).multiply(plane);
+            // The iframe lies at local z=0. Give its third axis unit depth
+            // so the browser can invert the CSS transform and paint the layer.
+            const elements=projection.elements;
+            elements[8]=0;
+            elements[9]=0;
+            elements[10]=1;
+            elements[11]=0;
             youtubeLayer.style.transform='matrix3d('+projection.elements.join(',')+')';
             youtubeLayer.style.visibility=camera.position.z>screen.localToWorld(new THREE.Vector3(0,0,max.z)).z?'visible':'hidden';
         }
