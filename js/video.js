@@ -20,13 +20,13 @@ const watched=new Set(), video=document.querySelector('video'), dialog=document.
 let current=0,on=false;
 function tune(index){
  current=(index+channels.length)%channels.length;on=true;
- const channel=channels[current];video.pause();video.hidden=!channel.url;
+ const channel=channels[current];closeYoutube();video.pause();video.hidden=!channel.url || !!channel.youtubeId;
  el('headline').textContent=channel.title;el('tag').textContent='★ CHANNEL CONTOH ★';
  el('station').textContent='● CH '+String(current+1).padStart(2,'0');el('power').textContent='⏻ Matikan TV';
- if(channel.url){video.crossOrigin=channel.id ? 'anonymous' : null;video.src=channel.url;video.play().catch(()=>{});}else{watched.add(current);}
+ if(channel.youtubeId){openYoutube(channel.youtubeId)}else if(channel.url){video.crossOrigin=channel.id ? 'anonymous' : null;video.src=channel.url;video.play().catch(()=>{});}else{watched.add(current);}
 }
 video.onended=()=>watched.add(current);
-el('power').onclick=()=>{if(!on){tune(current);return;}on=false;video.pause();video.hidden=true;el('headline').textContent='Bintang Hari Ini!';el('tag').textContent='★ BIRTHDAY BROADCAST ★';el('station').textContent='● STANDBY';el('power').textContent='⏻ Nyalakan TV';};
+el('power').onclick=()=>{if(!on){tune(current);return;}on=false;closeYoutube();video.pause();video.hidden=true;el('headline').textContent='Bintang Hari Ini!';el('tag').textContent='★ BIRTHDAY BROADCAST ★';el('station').textContent='● STANDBY';el('power').textContent='⏻ Nyalakan TV';};
 el('next').onclick=()=>tune(on?current+1:0);el('prev').onclick=()=>tune(current-1);
 function renderVideoList(list, pick) {
     list.replaceChildren();

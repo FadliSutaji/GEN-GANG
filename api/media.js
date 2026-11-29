@@ -34,12 +34,19 @@ module.exports = async function handler(req,res){
       const route='/rest/v1/media_kiriman?id=eq.'+id;
       const [row]=await (await call(route,'GET')).json();
       if(row){
-        await call('/storage/v1/object/high-mfs-media','DELETE',{prefixes:[row.lokasi_file]});
+        if (!row.lokasi_file.startsWith('youtube/')) await call('/storage/v1/object/high-mfs-media','DELETE',{prefixes:[row.lokasi_file]});
         await call(route,'DELETE');
       }
       return res.json({ok:true});
     }
     if(code!==invite) return res.status(403).json({error:'Kode undangan salah.'});
+    if(action==='youtube'){
+      const videoId=req.body.videoId;
+      if(typeof videoId!=='string'|| !/^[A-Za-z0-9_-]{11}$/.test(videoId)) return res.status(400).end();
+      headers.Prefer='return=representation';
+      const stored=await call('/rest/v1/media_kiriman','POST',{jenis:'video',lokasi_file:'youtube/'+videoId+'/'+require('node:crypto').randomUUID(),caption:null});
+      return res.json((await stored.json())[0]);
+    }
     if(!Object.hasOwn(types,type)) return res.status(400).json({error:'Format file belum didukung.'});
     if(action==='sign'){
       const path=require('node:crypto').randomUUID()+'.'+types[type];

@@ -182,7 +182,7 @@ try {
     playback.className = 'wide';
     playback.textContent = 'Putar / jeda video';
     playback.hidden = true;
-    playback.onclick = () => video.paused ? video.play().catch(()=>{}) : video.pause();
+    playback.onclick = togglePlayback;
     el('guide').before(playback);
 
     function resize(){
@@ -218,6 +218,12 @@ try {
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     let cinematicBlend = 0;
     let previousFrame = null;
+    // Map iframe pixels to the actual screen plane, then project into CSS pixels.
+    screen.geometry.computeBoundingBox();
+    const {min,max}=screen.geometry.boundingBox;
+    const plane=new THREE.Matrix4().makeScale((max.x-min.x)/640,(min.y-max.y)/400,1);
+    plane.setPosition(min.x,max.y,max.z);
+    const projection=new THREE.Matrix4();
     renderer.setAnimationLoop(time => {
         pose();
         const isCinema = host.closest('.tv').classList.contains('cinema');
@@ -239,7 +245,7 @@ try {
             backWall.visible = camera.position.z > -3.65;
             sideWall.visible = camera.position.x > -5.86;
         }
-        playback.hidden = !on || video.hidden;
+        playback.hidden = !on || !channels[current]?.url;
         ctx.fillStyle = on ? '#241139' : '#243845';
         ctx.fillRect(0,0,840,540);
         if (on && !video.hidden && video.readyState >= 2 && video.videoWidth) {
@@ -256,6 +262,14 @@ try {
         }
         texture.needsUpdate = true;
         renderer.render(scene,camera);
+        if(youtubeLayer){
+            const w=host.clientWidth/2,h=host.clientHeight/2;
+            projection.set(w,0,0,w, 0,-h,0,h, 0,0,0,0, 0,0,0,1)
+                .multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse)
+                .multiply(screen.matrixWorld).multiply(plane);
+            youtubeLayer.style.transform='matrix3d('+projection.elements.join(',')+')';
+            youtubeLayer.style.visibility=camera.position.z>screen.localToWorld(new THREE.Vector3(0,0,max.z)).z?'visible':'hidden';
+        }
         if (!firstFrameRendered) {
             firstFrameRendered = true;
             document.getElementById('tv-loading')?.remove();

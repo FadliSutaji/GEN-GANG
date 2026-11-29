@@ -10,9 +10,10 @@
     function showRow(row){
         if(seen.has(row.id)) return;
         seen.add(row.id);
-        const url=publicRoot+row.lokasi_file;
+        const youtubeId=row.lokasi_file.match(/^youtube\/([\w-]{11})\//)?.[1];
+        const url=youtubeId ? 'https://youtu.be/'+youtubeId : publicRoot+row.lokasi_file;
         if(row.jenis==='video'){
-            channels.push({id:row.id,title:row.judul||'Video ucapan',editedAt:row.diedit_pada,uploadedAt:row.dibuat_pada,url});
+            channels.push({youtubeId,id:row.id,title:row.judul||'Video ucapan',editedAt:row.diedit_pada,uploadedAt:row.dibuat_pada,url});
             renderVideoList(el('list'),()=>videoWindow.minimize());
             renderVideoList(cinemaEntries,closeCinemaList);
         }else addCollageCard({id:row.id,title:row.judul||'Kartu pos',editedAt:row.diedit_pada,uploadedAt:row.dibuat_pada,tag:'',lines:[row.caption],photo:url},true);
@@ -33,6 +34,18 @@
     const status=document.createElement('p');
     status.setAttribute('role','status');
     picker.closest('.upload').after(status);
+    const linkButton=button('Tempel link YouTube',async()=>{
+        const link=prompt('Link video YouTube');
+        if(!link)return;
+        const videoId=parseYoutubeId(link.trim());
+        if(!videoId){status.textContent='Gunakan link video YouTube yang valid.';return}
+        const code=prompt('Kode undangan');
+        if(!code)return;
+        linkButton.disabled=true;
+        try{showRow(await api({action:'youtube',code,videoId}));status.textContent='Channel YouTube ditambahkan.'}
+        catch(e){status.textContent=e.message}finally{linkButton.disabled=false}
+    });
+    status.before(linkButton);
     picker.onchange=async()=>{
         const code=prompt('Kode undangan');
         if(!code){picker.value='';return}

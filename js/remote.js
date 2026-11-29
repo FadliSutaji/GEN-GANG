@@ -37,10 +37,7 @@ function stepCinemaChannel(direction) {
         (position + direction + playable.length) % playable.length;
     tune(playable[next]);
 }
-const playbackCinema = button('Putar / Jeda', () => {
-    if (video.paused) video.play().catch(() => {});
-    else video.pause();
-});
+const playbackCinema = button('Putar / Jeda', togglePlayback);
 const remoteChannels = document.createElement('div');
 remoteChannels.className = 'row';
 remoteChannels.append(button('CH −', () => stepCinemaChannel(-1)),button('CH +', () => stepCinemaChannel(1)));
@@ -57,7 +54,7 @@ function leaveCinema() {
 }
 el('tv-fullscreen').onclick = () => {
     const note = el('fullscreen-note');
-    if (!on || video.hidden || !video.getAttribute('src')) {
+    if (!on || !channels[current]?.url) {
         note.hidden = false;
         note.textContent = 'Pilih dan putar video ucapan dulu.';
         return;
@@ -87,13 +84,13 @@ function buildTimeline() {
     const time = document.createElement('span');
     const controls = document.createElement('div');
     controls.className = 'row';
-    const backward = button('−10 dtk', () => seek(video.currentTime - 10));
-    const forward = button('+10 dtk', () => seek(video.currentTime + 10));
+    const backward = button('−10 dtk', () => seek(mediaPosition() - 10));
+    const forward = button('+10 dtk', () => seek(mediaPosition() + 10));
     controls.append(backward,forward);
     let dragging = false;
 
     function available() {
-        return on && !video.hidden && Number.isFinite(video.duration) && video.duration > 0;
+        return on && channels[current]?.url && Number.isFinite(mediaDuration()) && mediaDuration() > 0;
     }
     function format(seconds) {
         const whole = Math.floor(seconds || 0);
@@ -101,16 +98,17 @@ function buildTimeline() {
     }
     function seek(seconds) {
         if (!available()) return;
-        video.currentTime = Math.max(0,Math.min(video.duration,seconds));
+        const position = Math.max(0,Math.min(mediaDuration(),seconds));
+        if(youtubeLayer) youtubePlayer?.seekTo?.(position,true); else video.currentTime=position;
         sync();
     }
     function sync() {
         const ready = available();
         slider.disabled = backward.disabled = forward.disabled = !ready;
-        slider.max = String(ready ? video.duration : 1);
-        if (!dragging || !ready) slider.value = String(ready ? video.currentTime : 0);
+        slider.max = String(ready ? mediaDuration() : 1);
+        if (!dragging || !ready) slider.value = String(ready ? mediaPosition() : 0);
         const position = ready ? Number(slider.value) : 0;
-        time.textContent = format(position) + ' / ' + format(ready ? video.duration : 0);
+        time.textContent = format(position) + ' / ' + format(ready ? mediaDuration() : 0);
         slider.setAttribute('aria-valuetext',format(position));
     }
     slider.addEventListener('pointerdown', () => { dragging = true; });
@@ -120,6 +118,7 @@ function buildTimeline() {
     for (const event of ['timeupdate','loadedmetadata','durationchange','emptied','seeking','ended','play','pause'])
         video.addEventListener(event,sync);
     new MutationObserver(sync).observe(video,{attributes:true,attributeFilter:['hidden','src']});
+    document.addEventListener("youtube-time",sync);
     panel.append(slider,time,controls);
     sync();
     return panel;
